@@ -9,6 +9,12 @@ from app.models.user import User
 from app.schemas.auth import AuthResponse, LoginRequest, RegisterRequest, UserResponse
 
 
+def _build_auth_response(user: User) -> AuthResponse:
+    """Create a JWT token response for an authenticated user."""
+    token = create_access_token(user_id=user.id, role=user.role)
+    return AuthResponse(access_token=token, user=UserResponse.model_validate(user))
+
+
 def register_user(db: Session, payload: RegisterRequest) -> AuthResponse:
     """Create a new regular user account and return an auth token."""
     existing_user = db.scalar(select(User).where(User.email == payload.email))
@@ -27,9 +33,7 @@ def register_user(db: Session, payload: RegisterRequest) -> AuthResponse:
     db.add(user)
     db.commit()
     db.refresh(user)
-
-    token = create_access_token(user_id=user.id, role=user.role)
-    return AuthResponse(access_token=token, user=UserResponse.model_validate(user))
+    return _build_auth_response(user)
 
 
 def authenticate_user(db: Session, payload: LoginRequest) -> AuthResponse:
@@ -40,6 +44,4 @@ def authenticate_user(db: Session, payload: LoginRequest) -> AuthResponse:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
-
-    token = create_access_token(user_id=user.id, role=user.role)
-    return AuthResponse(access_token=token, user=UserResponse.model_validate(user))
+    return _build_auth_response(user)

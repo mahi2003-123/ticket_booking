@@ -7,14 +7,20 @@ from fastapi.middleware.cors import CORSMiddleware
 
 import app.models  # noqa: F401 - ensures SQLAlchemy models are registered before create_all
 from app.core.config import settings
-from app.core.database import Base, engine
+from app.core.database import Base, SessionLocal, engine
 from app.routers import auth
+from app.seed import ensure_default_admin
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Initialize database schema on application startup."""
+    """Initialize database schema and ensure default admin exists on startup."""
     Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        ensure_default_admin(db)
+    finally:
+        db.close()
     yield
 
 
