@@ -11,6 +11,19 @@ from app.models.user import User
 from app.services.event_service import get_event_or_404
 
 
+def _get_booking_with_event_or_404(db: Session, booking_id: int) -> Booking:
+    """Fetch a booking joined with its event or raise 404 Not Found."""
+    booking = db.scalar(
+        select(Booking).options(joinedload(Booking.event)).where(Booking.id == booking_id)
+    )
+    if booking is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Booking with ID {booking_id} was not found",
+        )
+    return booking
+
+
 def book_tickets(db: Session, user: User, event_id: int, tickets: int) -> Booking:
     """Book tickets for an upcoming event and atomically decrement available seats."""
     event = get_event_or_404(db, event_id)
@@ -51,11 +64,7 @@ def book_tickets(db: Session, user: User, event_id: int, tickets: int) -> Bookin
     db.commit()
     db.refresh(booking)
 
-    loaded = db.scalar(
-        select(Booking).options(joinedload(Booking.event)).where(Booking.id == booking.id)
-    )
-    assert loaded is not None
-    return loaded
+    return _get_booking_with_event_or_404(db, booking.id)
 
 
 def add_seats(db: Session, event_id: int, seats: int) -> Event:
@@ -80,14 +89,7 @@ def list_user_bookings(db: Session, user_id: int) -> list[Booking]:
 
 def cancel_booking(db: Session, user: User, booking_id: int) -> Booking:
     """Cancel a confirmed booking owned by the caller before the event starts."""
-    booking = db.scalar(
-        select(Booking).options(joinedload(Booking.event)).where(Booking.id == booking_id)
-    )
-    if booking is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Booking with ID {booking_id} was not found",
-        )
+    booking = _get_booking_with_event_or_404(db, booking_id)
 
     if booking.user_id != user.id:
         raise HTTPException(

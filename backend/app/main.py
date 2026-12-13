@@ -9,16 +9,17 @@ import app.models  # noqa: F401 - ensures SQLAlchemy models are registered befor
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine
 from app.routers import auth, bookings, events
-from app.seed import ensure_default_admin
+from app.seed import ensure_default_admin, ensure_sample_events
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Initialize database schema and ensure default admin exists on startup."""
+    """Initialize database schema and ensure default admin and sample events exist."""
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         ensure_default_admin(db)
+        ensure_sample_events(db)
     finally:
         db.close()
     yield
