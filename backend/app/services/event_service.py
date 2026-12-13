@@ -1,17 +1,14 @@
 """Business logic for creating, listing, searching, updating, and deleting events."""
 
-from datetime import datetime, timezone
+from datetime import datetime
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.datetime_utils import to_utc_naive, utc_now_naive
 from app.models.event import Event
-from app.schemas.event import EventCreate, EventUpdate, to_utc_naive
-
-
-def _utc_now_naive() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+from app.schemas.event import EventCreate, EventUpdate
 
 
 def _ensure_unique_event_code(db: Session, event_code: str, exclude_event_id: int | None = None) -> None:
@@ -60,7 +57,7 @@ def list_upcoming_events(db: Session, include_past: bool = False) -> list[Event]
     """Return all upcoming events (or all events when include_past=True) sorted by date."""
     query = select(Event)
     if not include_past:
-        query = query.where(Event.date_time > _utc_now_naive())
+        query = query.where(Event.date_time > utc_now_naive())
     query = query.order_by(Event.date_time.asc())
     return list(db.scalars(query).all())
 
@@ -80,7 +77,7 @@ def search_events(
     """Search events using optional name, venue, category, date range, and price filters."""
     query = select(Event)
     if not include_past:
-        query = query.where(Event.date_time > _utc_now_naive())
+        query = query.where(Event.date_time > utc_now_naive())
     if name:
         query = query.where(Event.name.ilike(f"%{name.strip()}%"))
     if venue:

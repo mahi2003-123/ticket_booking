@@ -1,22 +1,31 @@
-"""Event request and response schemas with UTC datetime normalization."""
+"""Event request and response schemas with shared validation helpers."""
 
-from datetime import datetime, timezone
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-
-def to_utc_naive(dt: datetime) -> datetime:
-    """Normalize a datetime to naive UTC for consistent SQLite storage and queries."""
-    if dt.tzinfo is not None:
-        return dt.astimezone(timezone.utc).replace(tzinfo=None)
-    return dt
+from app.core.datetime_utils import to_utc_aware
 
 
-def to_utc_aware(dt: datetime) -> datetime:
-    """Ensure serialized datetimes explicitly carry UTC timezone info."""
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+def _normalize_code(value: str) -> str:
+    cleaned = value.strip().upper()
+    if len(cleaned) < 2:
+        raise ValueError("Event code must be at least 2 characters")
+    return cleaned
+
+
+def _normalize_text(value: str) -> str:
+    cleaned = value.strip()
+    if len(cleaned) < 2:
+        raise ValueError("Field must contain at least 2 non-whitespace characters")
+    return cleaned
+
+
+def _normalize_category(value: str) -> str:
+    cleaned = value.strip().lower()
+    if len(cleaned) < 2:
+        raise ValueError("Category must be at least 2 characters")
+    return cleaned
 
 
 class EventBase(BaseModel):
@@ -32,30 +41,18 @@ class EventBase(BaseModel):
 
     @field_validator("event_code")
     @classmethod
-    def normalize_event_code(cls, value: str) -> str:
-        """Trim and uppercase event codes for consistent uniqueness checks."""
-        cleaned = value.strip().upper()
-        if len(cleaned) < 2:
-            raise ValueError("Event code must be at least 2 characters")
-        return cleaned
+    def validate_event_code(cls, value: str) -> str:
+        return _normalize_code(value)
 
     @field_validator("name", "venue")
     @classmethod
-    def strip_text(cls, value: str) -> str:
-        """Trim whitespace from text fields."""
-        cleaned = value.strip()
-        if len(cleaned) < 2:
-            raise ValueError("Field must contain at least 2 non-whitespace characters")
-        return cleaned
+    def validate_text(cls, value: str) -> str:
+        return _normalize_text(value)
 
     @field_validator("category")
     @classmethod
-    def normalize_category(cls, value: str) -> str:
-        """Normalize category labels to lowercase."""
-        cleaned = value.strip().lower()
-        if len(cleaned) < 2:
-            raise ValueError("Category must be at least 2 characters")
-        return cleaned
+    def validate_category(cls, value: str) -> str:
+        return _normalize_category(value)
 
 
 class EventCreate(EventBase):
@@ -75,18 +72,18 @@ class EventUpdate(BaseModel):
 
     @field_validator("event_code")
     @classmethod
-    def normalize_event_code(cls, value: str | None) -> str | None:
-        return value.strip().upper() if value is not None else None
+    def validate_event_code(cls, value: str | None) -> str | None:
+        return _normalize_code(value) if value is not None else None
 
     @field_validator("name", "venue")
     @classmethod
-    def strip_text(cls, value: str | None) -> str | None:
-        return value.strip() if value is not None else None
+    def validate_text(cls, value: str | None) -> str | None:
+        return _normalize_text(value) if value is not None else None
 
     @field_validator("category")
     @classmethod
-    def normalize_category(cls, value: str | None) -> str | None:
-        return value.strip().lower() if value is not None else None
+    def validate_category(cls, value: str | None) -> str | None:
+        return _normalize_category(value) if value is not None else None
 
 
 class EventResponse(BaseModel):

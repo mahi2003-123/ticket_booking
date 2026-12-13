@@ -1,11 +1,12 @@
 """SQLAlchemy Event model for managing scheduled events and seat inventory."""
 
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy import DateTime, Float, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
+from app.core.datetime_utils import utc_now_naive
 
 
 class Event(Base):
@@ -21,8 +22,4 @@ class Event(Base):
     date_time: Mapped[datetime] = mapped_column(DateTime, index=True, nullable=False)
     ticket_price: Mapped[float] = mapped_column(Float, nullable=False)
     seats_available: Mapped[int] = mapped_column(Integer, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime,
-        nullable=False,
-        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now_naive)
